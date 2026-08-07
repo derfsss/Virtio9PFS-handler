@@ -167,13 +167,58 @@ def header(title: str) -> None:
     print(f"\n============ {title} ============", flush=True)
 
 
+# ----- Guest command result ----------------------------------------------
+# Markers AmigaOS shell commands print on failure.  Deliberately specific:
+# a loose substring like "fail" false-positives on the binary content that
+# `C:Type` echoes back, which is how a healthy soak used to accumulate
+# hundreds of phantom "errors".
+_FAILURE_MARKERS = (
+    "not found",
+    "can't ",
+    "cannot ",
+    "no disk",
+    "not a directory",
+    "object in use",
+    "object not found",
+    "write protected",
+    "write-protected",
+    "device not mounted",
+    "[timeout after",
+)
+
+
+def cmd_ok(out: str) -> bool:
+    """True when a guest shell command produced no recognisable error.
+
+    Use this before recording a command's effect in host-side bookkeeping:
+    assuming success is what lets a test's model of the filesystem drift
+    out of step with the disk.
+    """
+    low = (out or "").lower()
+    return not any(m in low for m in _FAILURE_MARKERS)
+
+
 # ----- Liveness probe -----------------------------------------------------
-def handler_alive(c: SerialClient, timeout: int = 10) -> bool:
+def handler_alive(c: SerialClient, timeout: int = 10, retries: int = 3,
+                  settle: float = 2.0) -> bool:
     """Quick liveness check after a fault-injection step.  We use `info
     SHARED:` because it goes through a handler packet but doesn't open or
-    walk anything heavy."""
-    try:
-        out = run(c, "info SHARED:", timeout=timeout)
-    except Exception:
-        return False
-    return "SHARED:" in (out or "")
+    walk anything heavy.
+
+    Retried, because under host load a single SerialShell round-trip (or
+    the QEMU-side 9P backend) can stall past the timeout while the guest
+    is perfectly alive -- the very transient the handler is supposed to
+    survive.  With a single attempt one such stall flipped an entire tier
+    to "handler unresponsive", reporting a healthy driver as dead.  Only a
+    handler that misses EVERY attempt counts as gone.
+    """
+    for attempt in range(retries):
+        try:
+            out = run(c, "info SHARED:", timeout=timeout)
+            if "SHARED:" in (out or ""):
+                return True
+        except Exception:
+            pass
+        if attempt + 1 < retries:
+            time.sleep(settle)
+    return False
