@@ -13,6 +13,12 @@
 
 #include "version.h"
 
+/* `used` stops the COMPILER discarding this; it does not stop the linker.
+ * The release link uses --gc-sections, so this string also depends on the
+ * release build NOT using -fdata-sections -- with it, the string got its
+ * own unreferenced section and was collected, and shipped binaries
+ * carried no version at all (AmigaOS `Version` reported nothing).  See
+ * the CFLAGS comment in the Makefile before changing either. */
 static const char *version __attribute__((used)) =
     "$VER: " HANDLER_VERSION_STRING;
 
@@ -79,23 +85,38 @@ void V9P_FillOperations(struct fuse_operations *ops);
  * instantly instead.
  *
  * ORDER MATTERS.  The mount caller holds the DosList semaphore while it
- * waits for the ACTION_STARTUP reply, so the reply must come FIRST.  The
- * removal afterwards uses NonBlockingModifyDosEntry(NBM_REMDOSENTRY) --
- * the V51.29 function the AddDosEntry/RemDosEntry autodocs direct handlers
- * to, precisely because it can never block the caller on the DosList lock
- * (all locking, including the contended case, is handled internally).  If
- * the removal fails the node stays mountable with dn_Port unset, so the
- * next access relaunches the handler, which retries this removal -- the
- * fallback converges instead of hanging.
+ * waits for the ACTION_STARTUP reply, so the reply must come FIRST -- a
+ * blocking RemDosEntry before it deadlocks the boot against that lock
+ * (the AddDosEntry/RemDosEntry locking caveat).  The removal afterwards is
+ * best-effort and strictly non-blocking: AttemptLockDosList only, never
+ * LockDosList.  If the lock can't be taken within the retry window we skip
+ * removal; the node then stays mountable with dn_Port unset, so the next
+ * access relaunches the handler, which retries this removal -- the fallback
+ * converges instead of hanging.
+ *
+ * DO NOT "modernise" this to NonBlockingModifyDosEntry(NBM_REMDOSENTRY).
+ * The AddDosEntry/RemDosEntry autodocs do point handlers at that V51.29
+ * call, and 0.10.1 duly switched to it -- which broke booting on any
+ * machine with no 9P device present.  Bisected 7-Aug-2026 with three
+ * back-to-back QEMU runs (tools/qemu-regression/robustness/repro-nodevice.ps1):
+ * no removal -> boots; AttemptLockDosList+RemDosEntry -> boots, node
+ * genuinely removed; NonBlockingModifyDosEntry -> boot wedges.  It returns
+ * success and logs a clean removal, then the boot never proceeds past our
+ * exit: the guest takes a DSI with DAR=0x00000004 (the legacy read of
+ * SysBase at absolute address 4, from a context where page 0 is unmapped)
+ * and ends up spinning forever on a `b .` halt stub.  RemDosEntry on the
+ * very same node at the very same moment is fine.
  *
  * The removed node is intentionally NOT freed: dn_SegList is the very
  * seglist this code is executing from, and the mount caller may still hold
  * references.  A one-time boot allocation is the safe price.
  *
  * dos.library is opened locally rather than held for the handler lifetime
- * because this is the only place that needs it.  Version 53 (4.1) is
- * comfortably past the V51.29 NonBlockingModifyDosEntry baseline.
+ * because this is the only place that needs it.
  */
+#define DECLINE_LOCK_RETRIES  50
+#define DECLINE_RETRY_TICKS   2   /* 2 ticks = ~40 ms per attempt */
+
 static void V9P_DeclineMount(struct Message *startupMsg, const char *reason)
 {
     struct DosPacket *pkt = startupMsg ?
@@ -128,13 +149,22 @@ static void V9P_DeclineMount(struct Message *startupMsg, const char *reason)
     struct DOSIFace *idos = (struct DOSIFace *)IExec->GetInterface(
         dosbase, "main", 1, NULL);
     if (idos) {
-        /* DeviceNode and DosList share their leading layout, so the
-         * cast is the standard idiom for DosList entry calls. */
-        int32 removed = idos->NonBlockingModifyDosEntry(
-            (struct DosList *)dn, NBM_REMDOSENTRY, NULL, NULL);
+        BOOL removed = FALSE;
+        int tries;
+        for (tries = 0; tries < DECLINE_LOCK_RETRIES && !removed; tries++) {
+            if (idos->AttemptLockDosList(LDF_DEVICES | LDF_WRITE)) {
+                /* DeviceNode and DosList share their leading layout, so
+                 * the cast is the standard idiom for RemDosEntry. */
+                idos->RemDosEntry((struct DosList *)dn);
+                idos->UnLockDosList(LDF_DEVICES | LDF_WRITE);
+                removed = TRUE;
+            } else {
+                idos->Delay(DECLINE_RETRY_TICKS);
+            }
+        }
         IExec->DebugPrintF(removed ?
             "[virtio9p] %s -- mount declined, device node removed.\n" :
-            "[virtio9p] %s -- mount declined, device node removal failed.\n",
+            "[virtio9p] %s -- could not lock DosList to remove device node.\n",
             reason);
         IExec->DropInterface((struct Interface *)idos);
     }

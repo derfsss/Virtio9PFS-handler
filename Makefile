@@ -4,7 +4,12 @@ STRIP = ppc-amigaos-strip
 # the right TUs to recompile on the next make (avoids stale-object bugs
 # when struct layouts change in headers).
 CFLAGS_COMMON = -Wall -D__AMIGAOS4__ -U__USE_INLINE__ -I./include -fno-tree-loop-distribute-patterns -MMD -MP
-CFLAGS = $(CFLAGS_COMMON) -O2 -ffunction-sections -fdata-sections
+# -fdata-sections is deliberately absent: combined with the release link's
+# --gc-sections it gave the $VER: string in main.c its own unreferenced
+# section, which the linker then collected -- shipped binaries carried no
+# version string and AmigaOS `Version` reported nothing.  Function-level
+# GC is kept; only per-data-object sections are given up.
+CFLAGS = $(CFLAGS_COMMON) -O2 -ffunction-sections
 CFLAGS_DEBUG = $(CFLAGS_COMMON) -O2 -DDEBUG
 LDFLAGS = -nostartfiles -nodefaultlibs -lgcc
 LDFLAGS_RELEASE = $(LDFLAGS) -Wl,--gc-sections

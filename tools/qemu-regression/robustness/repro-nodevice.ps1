@@ -22,6 +22,11 @@ $LogDir     = "$RepoRoot\tools\qemu-regression\robustness\.runs"
 $null = New-Item -ItemType Directory -Force -Path $LogDir
 $RunStamp   = Get-Date -Format "yyyyMMdd-HHmmss"
 $SerialLog  = "$LogDir\serial-nodev-$RunStamp.log"
+# QEMU's own stdout/stderr (Slirp warnings, asserts, the reason it exited).
+# Without these the output goes to a transient console window that closes
+# with the process, so a QEMU-side death leaves nothing to diagnose.
+$QemuOutLog = "$LogDir\qemu-nodev-$RunStamp.out.log"
+$QemuErrLog = "$LogDir\qemu-nodev-$RunStamp.err.log"
 
 $QemuExe = "E:\Emulators\QEMU\QEMU_Install\qemu-system-ppc.exe"
 
@@ -88,8 +93,14 @@ Stop-Qemu-Hard
 
 $devDesc = if ($WithDevice) { "WITH" } else { "WITHOUT" }
 Write-Host "[repro] launching QEMU $devDesc virtio-9p device (serial -> $SerialLog)"
-$proc = Start-Process -FilePath $QemuExe -ArgumentList $cmdline -PassThru -WindowStyle Minimized
+# -NoNewWindow (not -WindowStyle) because the redirection parameters force
+# UseShellExecute=$false, which -WindowStyle is incompatible with.  The SDL
+# display still opens as its own window.
+$proc = Start-Process -FilePath $QemuExe -ArgumentList $cmdline -PassThru -NoNewWindow `
+    -RedirectStandardOutput $QemuOutLog -RedirectStandardError $QemuErrLog
 Write-Host "[repro] qemu pid=$($proc.Id)"
+Write-Host "[repro] qemu stdout -> $QemuOutLog"
+Write-Host "[repro] qemu stderr -> $QemuErrLog"
 
 # Probe SerialShell with a real handshake (TCP port is open from t=0).
 $env:PYTHONPATH = "$RepoRoot\tools\qemu-regression"
@@ -122,6 +133,20 @@ $bootRc = $LASTEXITCODE
 
 Write-Host "[repro] boot probe rc=$bootRc"
 Write-Host "[repro] serial log: $SerialLog"
+
+# A QEMU-side death looks identical to a guest hang from the probe's point of
+# view, so distinguish them explicitly.
+if ($proc.HasExited) {
+    Write-Host "[repro] *** QEMU EXITED on its own (exit code $($proc.ExitCode)) ***"
+    foreach ($l in @(@{n="stderr";p=$QemuErrLog}, @{n="stdout";p=$QemuOutLog})) {
+        if ((Test-Path $l.p) -and (Get-Item $l.p).Length -gt 0) {
+            Write-Host "[repro] --- last 20 lines of qemu $($l.n) ---"
+            Get-Content $l.p -Tail 20 | ForEach-Object { Write-Host "    $_" }
+        }
+    }
+} elseif ($bootRc -ne 0) {
+    Write-Host "[repro] QEMU still running (pid $($proc.Id)) -- guest-side stall"
+}
 if ($KeepRunning) {
     # Keep this script (and thus the background task tree) alive while
     # QEMU runs -- task-completion cleanup would otherwise kill QEMU.
