@@ -29,6 +29,11 @@ has actually shipped, see [CHANGELOG.md](../CHANGELOG.md).
   GCIT_TimeBaseSpeed, exact EndDMA pairing, timeout-drain escalation to
   transport reset, response-sized cache invalidation (~64/140 MB/s
   read/write for 100 MB C:Copy under TCG)
+- **v0.10.2-beta** (Aug 2026) — Fixed the no-device boot hang 0.10.1
+  introduced: `NonBlockingModifyDosEntry(NBM_REMDOSENTRY)` reports a
+  successful device-node removal and then wedges the boot, so the removal
+  is back on `AttemptLockDosList` + `RemDosEntry`.  Also fixed the three
+  tier-14 soak false negatives that scored a passing driver as FAIL
 
 ---
 

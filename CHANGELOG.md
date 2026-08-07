@@ -2,6 +2,66 @@
 
 All notable changes to Virtio9PFS-handler are documented here.
 
+## 0.10.2-beta (7 August 2026)
+
+### Boot safety
+
+- **Fixed: no-device boot hang introduced in 0.10.1.**  On a machine with
+  no VirtIO 9P device, 0.10.1 declined the mount correctly and exited
+  cleanly, but the boot never proceeded past that point — it stopped at
+  the boot logo with nothing further on serial.  Cause: the device-node
+  removal in `V9P_DeclineMount` had been switched to
+  `NonBlockingModifyDosEntry(NBM_REMDOSENTRY)`.  It reports success and
+  logs a clean removal, but wedges the boot immediately afterwards: the
+  guest takes a DSI with `DAR=0x00000004` — the legacy read of SysBase at
+  absolute address 4, from a context where page 0 is unmapped — and ends
+  up spinning forever on a `b .` halt stub.  Reverted to the 0.10.0
+  mechanism (`AttemptLockDosList` + `RemDosEntry`, bounded retry), which
+  removes the very same node at the very same moment without incident.
+
+  Bisected against QEMU with three back-to-back no-device boots: no
+  removal → boots; `RemDosEntry` → boots, node genuinely removed;
+  `NonBlockingModifyDosEntry` → wedges.  Fix re-verified end to end —
+  boot reaches Workbench, `Info SHARED:` returns "object not found"
+  instantly, and the handler banner appears exactly once across eight
+  `SHARED:` accesses (no relaunch storm).
+
+  The AddDosEntry/RemDosEntry autodocs do steer handlers towards
+  `NonBlockingModifyDosEntry`; `src/main.c` now carries a prominent note
+  explaining why it cannot be used on this path.
+
+### Test harness
+
+Three false negatives in the tier-14 soak, all of which reported a healthy
+driver as broken (a 2-hour soak on 0.10.1 passed the driver outright yet
+scored FAIL):
+
+- **Liveness probe is now retried.**  `common.handler_alive()` sent a
+  single `info SHARED:` with a 10 s timeout, so one slow SerialShell
+  round-trip — exactly the transient stall the handler is built to
+  survive — flipped the whole tier to "handler unresponsive".
+- **The workload no longer assumes its own commands succeeded.**  It
+  appended to its `files` list without checking the guest command result,
+  so a failed create or a rename collision desynced the list from the
+  disk; later reads of names that were never there counted as handler
+  errors (609 of them in the 2-hour run, almost all this).  Mutations are
+  now recorded only on success, via a new `common.cmd_ok()` that also
+  replaces a `"fail" in output` check that false-positived on the binary
+  content `C:Type` echoes back.
+- **The soak directory is now bounded.**  Delete weight 3 against 37
+  creating ops grew it ~12:1, so List got steadily slower and the falling
+  op-rate looked like a handler leak.  Weights are rebalanced and
+  `MAX_TRACKED_FILES` is a hard backstop; a 200k-op simulation now holds
+  steady at ~500 files.  Repeated renames also no longer grow `.r.r.r...`
+  names without bound.
+
+### Tooling
+
+- `repro-nodevice.ps1` now captures QEMU's own stdout/stderr and reports
+  whether QEMU died or the guest stalled.  Previously QEMU's output went
+  to a console window that closed with the process, leaving nothing to
+  diagnose when a run failed.
+
 ## 0.10.1-beta (5 July 2026)
 
 Defect-fix release from a full init-path code review, with every fix
