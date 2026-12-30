@@ -1,11 +1,10 @@
 #ifndef VERSION_H
 #define VERSION_H
 
-/* Individual version components */
-#define HANDLER_VERSION  0
-#define HANDLER_REVISION 10
-#define HANDLER_BUILD    2
-#define HANDLER_DATE     "07.08.2026"
+/* The revision is the number of commits in the repository */
+#define HANDLER_VERSION  1
+#define HANDLER_REVISION 62
+#define HANDLER_DATE     "30.12.2026"
 #define HANDLER_NAME     "Virtio9PFS-handler"
 
 /* Helper macros for stringification */
@@ -18,9 +17,5 @@
  */
 #define HANDLER_VERSION_STRING \
     HANDLER_NAME " " XSTR(HANDLER_VERSION) "." XSTR(HANDLER_REVISION) " (" HANDLER_DATE ")"
-
-/* Full logging version string including build number */
-#define VERSION_LOG_STRING \
-    HANDLER_NAME " " XSTR(HANDLER_VERSION) "." XSTR(HANDLER_REVISION) "." XSTR(HANDLER_BUILD) " (" HANDLER_DATE ")"
 
 #endif /* VERSION_H */

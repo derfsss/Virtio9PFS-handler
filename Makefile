@@ -95,7 +95,7 @@ DOCKER_IMAGE ?= walkero/amigagccondocker:os4-gcc11
 DOCKER_RUN    = docker run --rm -v "$(CURDIR):/work" -w /work $(DOCKER_IMAGE)
 
 DIST_DIR = $(BUILD_DIR)/Virtio9PFS
-DIST_NAME = Virtio9PFS_$(shell grep HANDLER_VERSION include/version.h | head -1 | awk '{print $$3}').$(shell grep HANDLER_REVISION include/version.h | head -1 | awk '{print $$3}').$(shell grep HANDLER_BUILD include/version.h | head -1 | awk '{print $$3}')-beta
+DIST_NAME = Virtio9PFS_$(shell grep HANDLER_VERSION include/version.h | head -1 | awk '{print $$3}').$(shell grep HANDLER_REVISION include/version.h | head -1 | awk '{print $$3}')
 DIST_ARCHIVE = $(BUILD_DIR)/$(DIST_NAME).lha
 
 dist: all debug test

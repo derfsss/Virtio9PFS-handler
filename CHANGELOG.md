@@ -2,6 +2,12 @@
 
 All notable changes to Virtio9PFS-handler are documented here.
 
+## 1.62 beta (30 December 2026)
+
+- The version number now follows the AmigaOS style, major.minor, and the minor
+  number is the number of commits in the repository. The driver is still a
+  beta. Its code is that of 0.10.2.
+
 ## 0.10.2-beta (7 August 2026)
 
 ### Boot safety

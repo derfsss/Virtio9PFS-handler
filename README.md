@@ -2,7 +2,7 @@
 
 A FileSysBox-based filesystem handler for AmigaOS 4.1 Final Edition that mounts QEMU host-shared folders as DOS volumes via VirtIO 9P (9P2000.L).
 
-**Status:** Beta (v0.10.1) — tested on QEMU AmigaOne (legacy VirtIO), Pegasos2 (modern VirtIO), and SAM460ex.
+**Status:** Beta (v1.62) — tested on QEMU AmigaOne (legacy VirtIO), Pegasos2 (modern VirtIO), and SAM460ex.
 
 > ⚠️ **Beta — actively under development.** Expect bugs and rough
 > edges; do not rely on it for anything important. Use at your own
@@ -53,7 +53,7 @@ DOS packet translation; the handler implements FUSE callbacks.
   and the FID is marked orphaned
 - **Graceful no-device boot** — if QEMU is started without a 9P device, the
   handler declines the mount silently and boot continues normally
-- **Automatic installer** — AmigaOS Shell script copies handler and DOSDriver
+- **Automatic installer** — copies the handler and the DOSDriver
 
 ---
 
@@ -234,7 +234,10 @@ with the FileSysBox event loop.
 
 - [CHANGELOG.md](CHANGELOG.md) — full release history.
 
-**Current: 0.10.1-beta** — SDK-verified boot-safety fixes from a full
+**Current: 1.62 beta** — 0.10.2 with a new version number: the boot hang
+of 0.10.1 on machines without a 9P device is fixed.
+
+**0.10.1-beta** — SDK-verified boot-safety fixes from a full
 init-path review: physically contiguous DMA memory for the vring and
 transact buffers (closes an intermittent boot-time memory-corruption
 path), graceful mount-decline on *every* init failure (no more blocking

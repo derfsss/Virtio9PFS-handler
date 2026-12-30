@@ -183,7 +183,7 @@ int32 _start(STRPTR argstring __attribute__((unused)),
     IExec = (struct ExecIFace *)sysbase->MainInterface;
     IExec->Obtain();
 
-    IExec->DebugPrintF("[virtio9p] === " VERSION_LOG_STRING " ===\n");
+    IExec->DebugPrintF("[virtio9p] === " HANDLER_VERSION_STRING " ===\n");
 
     /* Guard against being run from a CLI shell.  Handlers receive their
      * startup message via pr_MsgPort (pr_CLI == 0).  If pr_CLI is set,

@@ -4,7 +4,7 @@ Virtio9PFS-handler
 A FileSysBox-based handler for AmigaOS 4.1 FE that mounts QEMU host-shared
 folders as DOS volumes via the VirtIO 9P (9P2000.L) protocol.
 
-Status: Beta (v0.10.1) -- tested on QEMU AmigaOne (legacy VirtIO),
+Status: Beta (v1.62) -- tested on QEMU AmigaOne (legacy VirtIO),
 Pegasos2 (modern VirtIO), and SAM460ex. Use at your own risk.
 
 Important: Official QEMU for Windows (x64) does not include -virtfs
@@ -51,7 +51,7 @@ Features
   dedicated buffer and the FID is marked orphaned
 - No newlib dependency -- uses _start() entry point with -nostartfiles;
   inline string/memory helpers in string_utils.h
-- Automatic installer -- AmigaOS Shell script copies handler and DOSDriver
+- Automatic installer -- copies the handler and the DOSDriver
 
 
 Requirements
@@ -197,6 +197,15 @@ implementation plan, and tested on QEMU-emulated AmigaOne.
 
 Version History
 ===============
+
+
+1.62 beta (30 December 2026)
+----------------------------
+
+  - Fixed: with 0.10.1, AmigaOS could stop at the boot logo when QEMU was
+    started without a VirtIO 9P device. If you have 0.10.1, please update.
+  - The version number now follows the AmigaOS style: the second number is
+    the number of commits in the source. 1.62 comes after 0.10.2.
 
 
 0.10.1-beta (5 July 2026)

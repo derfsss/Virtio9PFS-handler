@@ -1,0 +1,6 @@
+# Files that are used on AmigaOS keep their line endings on every system
+DOSDriver/SHARED text eol=lf
+README.txt text eol=lf
+CHANGELOG.md text eol=lf
+installer/*.py text eol=lf
+*.info binary
