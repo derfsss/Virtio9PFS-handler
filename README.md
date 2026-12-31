@@ -223,7 +223,7 @@ src/
 └── virtio/                 Dual-mode VirtIO init, virtqueue, ISR
 
 DOSDriver/SHARED            Example DOSDriver mount entry
-install.py                  AmigaOS Installation Utility wizard
+installer/                  Installation Utility wizard of 0.10.2 and older
 ```
 
 ### Architecture notes

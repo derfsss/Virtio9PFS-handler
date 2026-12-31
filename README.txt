@@ -68,23 +68,32 @@ Requirements
 Installation
 ------------
 
-Quick Install:
+Double-click Install_virtio9pfs and follow the pages. The installer is made
+with Alpaca. It asks before it writes to L: and DEVS:, and it can restart
+AmigaOS at the end.
 
-  Extract the distribution archive and double-click the install.py
-  icon in the extracted drawer -- the AmigaOS Installation Utility
-  wizard performs the installation.  From an AmigaOS Shell:
+It installs:
 
-    cd RAM:Virtio9PFS
-    "SYS:Utilities/Installation Utility" PACKAGE=install.py
+  L:Virtio9PFS-handler
+  DEVS:DOSDrivers/SHARED              (one that is there already stays)
+  SYS:Documentation/Virtio9PFS        (this text)
 
-  This copies the handler to L: and the DOSDriver to DEVS:DOSDrivers/.
-  Reboot to activate the SHARED: volume.
+It also updates an installation of version 0.10.1 or older.
 
-Manual Install:
+In the Shell: Install_virtio9pfs AGREE QUIET
 
-  1. Copy Virtio9PFS-handler to L:
-  2. Copy SHARED to DEVS:DOSDrivers/SHARED
-  3. Reboot to activate (or mount manually)
+To copy the files yourself, press "Unpack..." in the installer. The text
+"Manual installation.txt" then explains where each file belongs.
+
+
+Removing it
+-----------
+
+Double-click the Uninstall icon in SYS:Documentation/Virtio9PFS, then restart
+AmigaOS. It asks about the two files outside that drawer. Remove both, or only
+SHARED: if SHARED stays without the handler, AmigaOS shows an error at every
+start. If you have changed SHARED, the installer never removes it: delete
+DEVS:DOSDrivers/SHARED yourself first.
 
 
 QEMU Configuration

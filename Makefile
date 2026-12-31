@@ -78,51 +78,25 @@ $(TEST_NATIVE_TARGET): test/test_p9_marshal.c test/exec/types.h src/p9_marshal.c
 	$(HOST_CC) -Wall -O2 -I test -I include test/test_p9_marshal.c -o $@
 
 # Distribution --------------------------------------------------------------
-# `make dist`     — stage the release drawer under build/Virtio9PFS/
-#                   (handler + debug build + DOSDriver + the
-#                   Installation Utility wizard + docs).
-# `make dist-lha` — pack the staged drawer into a versioned LHA.  Uses
-#                   host lha when available, otherwise runs lha inside
-#                   the toolchain Docker image.
+# `make dist`     — collect the files of a release under build/Virtio9PFS/
+#                   (handler + DOSDriver + docs, and the debug build
+#                   and test program for our own use).
 #
-# The installer is the OS Installation Utility wizard: installer/
-# carries the committed install.py (+ locale module), pre-generated
-# from installer/virtio9pfs_installer_fixture.py.  install.py.info's
-# default tool is the Installation Utility, so the wizard launches
-# from a Workbench double-click with the drawer as current directory.
-# drawer.info becomes the archive-root drawer icon.
-DOCKER_IMAGE ?= walkero/amigagccondocker:os4-gcc11
-DOCKER_RUN    = docker run --rm -v "$(CURDIR):/work" -w /work $(DOCKER_IMAGE)
-
+# The released archive is an installer made with Alpaca
+# (https://github.com/derfsss/alpaca) from these files.
 DIST_DIR = $(BUILD_DIR)/Virtio9PFS
-DIST_NAME = Virtio9PFS_$(shell grep HANDLER_VERSION include/version.h | head -1 | awk '{print $$3}').$(shell grep HANDLER_REVISION include/version.h | head -1 | awk '{print $$3}')
-DIST_ARCHIVE = $(BUILD_DIR)/$(DIST_NAME).lha
 
 dist: all debug test
 	rm -rf $(DIST_DIR)
-	mkdir -p $(DIST_DIR)/content
-	cp $(TARGET) $(DIST_DIR)/content/Virtio9PFS-handler
-	cp DOSDriver/SHARED $(DIST_DIR)/content/SHARED
+	mkdir -p $(DIST_DIR)
+	cp $(TARGET) $(DIST_DIR)/Virtio9PFS-handler
+	cp DOSDriver/SHARED $(DIST_DIR)/SHARED
 	cp $(TARGET_DEBUG) $(DIST_DIR)/Virtio9PFS-handler.debug
 	cp $(TEST_TARGET) $(DIST_DIR)/test_9p
-	cp installer/install.py $(DIST_DIR)/install.py
-	cp installer/install.py.info $(DIST_DIR)/install.py.info
-	cp installer/Virtio9PFSInstallerLocale.py $(DIST_DIR)/Virtio9PFSInstallerLocale.py
-	cp installer/drawer.info $(BUILD_DIR)/Virtio9PFS.info
 	cp README.txt $(DIST_DIR)/README
 	cp CHANGELOG.md $(DIST_DIR)/CHANGELOG
-	@echo "=== Staged distribution drawer ==="
-	@find $(DIST_DIR) $(BUILD_DIR)/Virtio9PFS.info -type f | sort
-
-dist-lha: dist
-	rm -f $(DIST_ARCHIVE)
-	@if command -v lha >/dev/null 2>&1; then \
-	    (cd $(BUILD_DIR) && lha ao5q $(DIST_NAME).lha Virtio9PFS Virtio9PFS.info); \
-	else \
-	    echo "lha not on PATH — packing inside Docker"; \
-	    $(DOCKER_RUN) sh -c 'cd $(BUILD_DIR) && lha ao5q /work/$(DIST_ARCHIVE) Virtio9PFS Virtio9PFS.info'; \
-	fi
-	@ls -la $(DIST_ARCHIVE)
+	@echo "=== Files of the release ==="
+	@find $(DIST_DIR) -type f | sort
 
 clean:
 	rm -rf $(BUILD_DIR)
@@ -142,12 +116,11 @@ help:
 	@echo "  make all       - release handler (default)"
 	@echo "  make debug     - debug handler (DPRINTF active)"
 	@echo "  make test      - AmigaOS test program"
-	@echo "  make dist      - stage release drawer in $(DIST_DIR)/"
-	@echo "  make dist-lha  - pack the drawer into $(DIST_ARCHIVE)"
+	@echo "  make dist      - collect the release files in $(DIST_DIR)/"
 	@echo "  make install   - copy builds to \$$(SHARED_DIR) (dev only)"
 	@echo "  make clean     - remove $(BUILD_DIR)/"
 
-.PHONY: all debug clean install test dist dist-lha help
+.PHONY: all debug clean install test dist help
 
 # Pull in auto-generated header dependency files (-MMD -MP).  '-' suppresses
 # 'no such file' on first build before any .d exists.
